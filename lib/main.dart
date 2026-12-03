@@ -55,7 +55,7 @@ class _AbsensiAppState extends State<AbsensiApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Absensi BMT',
+      title: 'Absensi Cinde',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       darkTheme: buildAppDarkTheme(),
@@ -176,10 +176,13 @@ class RootShell extends StatefulWidget {
 class _RootShellState extends State<RootShell> {
   int _index = 0;
 
-  Future<void> openAbsen() async {
+  Future<void> openAbsen({bool fieldDuty = false}) async {
     await Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (context) => AbsenScreen(store: widget.store),
+        builder: (context) => AbsenScreen(
+          store: widget.store,
+          initialFieldDuty: fieldDuty,
+        ),
       ),
     );
   }
@@ -195,7 +198,7 @@ class _RootShellState extends State<RootShell> {
         children: [
           BerandaScreen(
             store: widget.store,
-            onAbsen: openAbsen,
+            onAbsen: () => openAbsen(),
             onOpenIzin: () => setState(() => _index = 2),
             onOpenRiwayat: () => setState(() => _index = 1),
           ),
@@ -215,7 +218,8 @@ class _RootShellState extends State<RootShell> {
       bottomNavigationBar: AbsenBottomBar(
         index: _index,
         onSelect: (index) => setState(() => _index = index),
-        onAbsen: openAbsen,
+        onAbsen: () => openAbsen(),
+        onFieldDuty: () => openAbsen(fieldDuty: true),
       ),
     );
   }

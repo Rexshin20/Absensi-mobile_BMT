@@ -158,11 +158,10 @@ class RiwayatScreen extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final place = record.isFieldDuty
         ? [
-            'Dinas Luar',
+            record.locationName?.trim().isNotEmpty == true
+                ? record.locationName!.trim()
+                : 'Dinas Luar',
             if (record.note?.trim().isNotEmpty ?? false) record.note!.trim(),
-            if (record.latitude != null && record.longitude != null)
-              'GPS ${record.latitude!.toStringAsFixed(5)}, '
-                  '${record.longitude!.toStringAsFixed(5)}',
           ].join(' · ')
         : '${record.office ?? 'tanpa lokasi'} · '
             '${record.distanceM == null ? '-' : '${record.distanceM} m'}';

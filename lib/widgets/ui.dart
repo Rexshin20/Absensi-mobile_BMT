@@ -100,6 +100,9 @@ Color statusColor(BuildContext context, String status) {
     'Terlambat' || 'Menunggu' => dark
         ? const Color(0xFFF0B34A)
         : const Color(0xFF9A5B00),
+    'Dinas Luar' => dark
+        ? const Color(0xFFF6C453)
+        : const Color(0xFF8A5A00),
     'Ditolak' => dark ? const Color(0xFFFF9A90) : const Color(0xFFA3241B),
     _ => Theme.of(context).colorScheme.onSurfaceVariant,
   };

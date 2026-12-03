@@ -41,7 +41,7 @@ class AppSplashScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 22),
                       Text(
-                        'Absensi BMT',
+                        'Absensi Cinde',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: colors.primary,
@@ -64,7 +64,7 @@ class AppSplashScreen extends StatelessWidget {
                 const Spacer(),
                 Center(
                   child: Text(
-                    'Versi 1.0.1',
+                    'Versi 1.0.3',
                     style: TextStyle(
                       color: colors.onSurfaceVariant,
                       fontSize: 13,

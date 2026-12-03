@@ -105,6 +105,7 @@ class TodayAttendance {
     this.attendanceType = 'office',
     this.typeLabel,
     this.note,
+    this.locationName,
     this.office,
     this.latitude,
     this.longitude,
@@ -119,6 +120,7 @@ class TodayAttendance {
   final String attendanceType;
   final String? typeLabel;
   final String? note;
+  final String? locationName;
   final String? office;
   final double? latitude;
   final double? longitude;
@@ -136,6 +138,7 @@ class TodayAttendance {
         attendanceType: json['attendance_type'] as String? ?? 'office',
         typeLabel: json['type_label'] as String?,
         note: json['note'] as String?,
+        locationName: json['location_name'] as String?,
         office: json['office'] as String?,
         latitude: (json['latitude'] as num?)?.toDouble(),
         longitude: (json['longitude'] as num?)?.toDouble(),
@@ -155,6 +158,7 @@ class AttendanceRecord {
     this.attendanceType = 'office',
     this.typeLabel,
     this.note,
+    this.locationName,
     this.office,
     this.latitude,
     this.longitude,
@@ -169,6 +173,7 @@ class AttendanceRecord {
   final String attendanceType;
   final String? typeLabel;
   final String? note;
+  final String? locationName;
   final String? office;
   final double? latitude;
   final double? longitude;
@@ -187,6 +192,7 @@ class AttendanceRecord {
         attendanceType: json['attendance_type'] as String? ?? 'office',
         typeLabel: json['type_label'] as String?,
         note: json['note'] as String?,
+        locationName: json['location_name'] as String?,
         office: json['office'] as String?,
         latitude: (json['latitude'] as num?)?.toDouble(),
         longitude: (json['longitude'] as num?)?.toDouble(),
@@ -410,6 +416,23 @@ class ApiClient {
       );
     }
     return CheckInResult.fromJson(decoded as Map<String, dynamic>);
+  }
+
+  Future<String?> reverseGeocode(double latitude, double longitude) async {
+    final data = await _request(
+      'GET',
+      '/geocode?latitude=${latitude.toStringAsFixed(7)}'
+      '&longitude=${longitude.toStringAsFixed(7)}',
+    );
+
+    if (data is Map<String, dynamic>) {
+      final name = data['location_name'];
+      if (name is String && name.trim().isNotEmpty) {
+        return name.trim();
+      }
+    }
+
+    return null;
   }
 
   Future<HistoryResult> fetchHistory(String month) async {

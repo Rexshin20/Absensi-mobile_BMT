@@ -249,21 +249,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   color: statusColor(context, today.status),
                   dense: true,
                 ),
-              if (alreadyIn && today.isFieldDuty) ...[
-                const SizedBox(width: 6),
-                const StatusChip(
-                  label: 'Dinas Luar',
-                  color: infoMain,
-                  dense: true,
-                ),
-              ],
             ],
           ),
           const SizedBox(height: 14),
           _timeSlot(
             label: 'Absen Masuk',
             value: alreadyIn ? '${today.checkInTime} WIB' : '--:-- WIB',
-            caption: 'Batas ${store.info!.workStart} WIB',
+            caption: today?.isFieldDuty == true
+                ? 'Dinas luar tidak dihitung terlambat'
+                : 'Batas ${store.info!.workStart} WIB',
             highlight: alreadyIn,
           ),
           const SizedBox(height: 14),
@@ -316,10 +310,13 @@ class _BerandaScreenState extends State<BerandaScreen> {
   Widget _photoStrip(TodayAttendance today) {
     final colors = Theme.of(context).colorScheme;
     final fieldNote = today.note?.trim();
+    final place = today.locationName?.trim();
     final caption = today.isFieldDuty
-        ? (fieldNote == null || fieldNote.isEmpty
-            ? 'Foto absen dinas luar tersimpan.'
-            : 'Foto absen dinas luar tersimpan: $fieldNote.')
+        ? (place != null && place.isNotEmpty
+            ? 'Foto absen dinas luar tersimpan di $place.'
+            : (fieldNote == null || fieldNote.isEmpty
+                ? 'Foto absen dinas luar tersimpan.'
+                : 'Foto absen dinas luar tersimpan: $fieldNote.'))
         : 'Foto absen tersimpan${today.office == null ? '.' : ' di ${today.office}.'}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),

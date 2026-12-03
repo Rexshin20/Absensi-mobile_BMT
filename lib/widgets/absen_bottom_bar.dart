@@ -13,11 +13,13 @@ class AbsenBottomBar extends StatelessWidget {
     required this.index,
     required this.onSelect,
     required this.onAbsen,
+    required this.onFieldDuty,
   });
 
   final int index;
   final ValueChanged<int> onSelect;
   final VoidCallback onAbsen;
+  final VoidCallback onFieldDuty;
 
   @override
   Widget build(BuildContext context) {
@@ -53,7 +55,7 @@ class AbsenBottomBar extends StatelessWidget {
                   Icons.manage_history_rounded,
                   'Riwayat',
                 ),
-                _absenButton(context),
+                _actionCluster(context),
                 _navItem(
                   context,
                   2,
@@ -165,91 +167,103 @@ class AbsenBottomBar extends StatelessWidget {
     );
   }
 
-  Widget _absenButton(BuildContext context) {
+  Widget _actionCluster(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
 
     return Expanded(
-      child: Center(
-        child: Tooltip(
-          message: 'Absen dengan foto dan lokasi',
-          child: InkWell(
+      flex: 2,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _actionButton(
+            context,
+            icon: Icons.camera_alt_rounded,
+            label: 'Absen',
+            tooltip: 'Absen kantor dengan foto dan lokasi',
             onTap: onAbsen,
-            customBorder: const CircleBorder(),
-            child: Semantics(
-              button: true,
-              label: 'Absen dengan foto dan lokasi',
-              child: Container(
-                padding: const EdgeInsets.all(3),
+            gradient: const [Color(0xFF43C489), brandPrimary],
+            iconColor: Colors.white,
+            labelColor: Theme.of(context).colorScheme.primary,
+          ),
+          const SizedBox(width: 6),
+          _actionButton(
+            context,
+            icon: Icons.explore_rounded,
+            label: 'Dinas',
+            tooltip: 'Absen dinas luar, lokasi GPS direkam',
+            onTap: onFieldDuty,
+            gradient: const [Color(0xFFFFD54F), Color(0xFFF2B705)],
+            iconColor: const Color(0xFF4A3200),
+            labelColor: dark
+                ? const Color(0xFFFFD54F)
+                : const Color(0xFF8A5A00),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _actionButton(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required String tooltip,
+    required VoidCallback onTap,
+    required List<Color> gradient,
+    required Color iconColor,
+    required Color labelColor,
+  }) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onTap,
+        customBorder: const CircleBorder(),
+        child: Semantics(
+          button: true,
+          label: tooltip,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 42,
+                height: 42,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: dark
-                        ? [
-                            Colors.white.withValues(alpha: 0.24),
-                            Colors.white.withValues(alpha: 0.06),
-                          ]
-                        : [
-                            Colors.white.withValues(alpha: 0.95),
-                            Colors.white.withValues(alpha: 0.55),
-                          ],
+                    colors: gradient,
                   ),
                   border: Border.all(
-                    color: Colors.white.withValues(alpha: dark ? 0.28 : 0.95),
+                    color: Colors.white.withValues(alpha: 0.40),
                   ),
                   boxShadow: [
                     BoxShadow(
-                      color: brandPrimary.withValues(alpha: 0.34),
-                      blurRadius: 16,
-                      offset: const Offset(0, 6),
+                      color: gradient.last.withValues(alpha: 0.34),
+                      blurRadius: 14,
+                      offset: const Offset(0, 5),
                     ),
                   ],
                 ),
-                child: Container(
-                  width: 46,
-                  height: 46,
-                  decoration: const BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF43C489), brandPrimary],
-                    ),
-                  ),
-                  child: Stack(
-                    children: [
-                      Positioned(
-                        top: 3,
-                        left: 10,
-                        right: 10,
-                        child: Container(
-                          height: 12,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(99),
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.white.withValues(alpha: 0.38),
-                                Colors.white.withValues(alpha: 0),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      const Center(
-                        child: Icon(
-                          Icons.camera_alt_rounded,
-                          size: 22,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ],
+                child: Icon(icon, size: 21, color: iconColor),
+              ),
+              const SizedBox(height: 2),
+              SizedBox(
+                width: 46,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: 9,
+                    height: 1.1,
+                    fontWeight: FontWeight.w600,
+                    color: labelColor,
                   ),
                 ),
               ),
-            ),
+            ],
           ),
         ),
       ),

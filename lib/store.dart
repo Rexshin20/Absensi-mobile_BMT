@@ -79,6 +79,9 @@ class AppStore extends ChangeNotifier {
     return result.message;
   }
 
+  Future<String?> reverseGeocode(double latitude, double longitude) =>
+      _api.reverseGeocode(latitude, longitude);
+
   Future<String> submitLeave({
     required int leaveTypeId,
     required String startDate,

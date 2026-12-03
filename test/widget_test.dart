@@ -66,8 +66,8 @@ void main() {
 
     await tester.pumpWidget(const MaterialApp(home: AppSplashScreen()));
 
-    expect(find.text('Absensi BMT'), findsOneWidget);
-    expect(find.text('Versi 1.0.0'), findsOneWidget);
+    expect(find.text('Absensi Cinde'), findsOneWidget);
+    expect(find.text('Versi 1.0.3'), findsOneWidget);
     expect(find.bySemanticsLabel('Logo BMT Cinde Barokah'), findsOneWidget);
     expect(
       tester.getCenter(find.bySemanticsLabel('Logo BMT Cinde Barokah')).dx,
@@ -96,7 +96,7 @@ void main() {
       (logo.image as AssetImage).assetName,
       'assets/images/logo_bmt_transparent.png',
     );
-    expect(find.text('Absensi BMT'), findsOneWidget);
+    expect(find.text('Absensi Cinde'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
