@@ -51,9 +51,64 @@ class _LoginScreenState extends State<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+
     return Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? const [Color(0xFF0D1811), Color(0xFF101713)]
+                : const [Color(0xFFE7F5ED), Color(0xFFF7FBF8)],
+          ),
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -130,
+              right: -80,
+              child: _softCircle(300, scheme.primary, isDark ? 0.20 : 0.16),
+            ),
+            Positioned(
+              top: 120,
+              left: -140,
+              child: _softCircle(260, scheme.primary, isDark ? 0.14 : 0.10),
+            ),
+            Positioned(
+              bottom: -160,
+              right: -60,
+              child: _softCircle(320, scheme.primary, isDark ? 0.16 : 0.12),
+            ),
+            Positioned(
+              top: 56,
+              right: 36,
+              child: Container(
+                width: 18,
+                height: 18,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: scheme.primary.withValues(alpha: isDark ? 0.35 : 0.22),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 96,
+              left: 40,
+              child: Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: scheme.primary.withValues(alpha: isDark ? 0.30 : 0.18),
+                ),
+              ),
+            ),
+            SafeArea(
+              child: LayoutBuilder(
           builder: (context, constraints) {
             final colors = Theme.of(context).colorScheme;
             final fieldBorder = OutlineInputBorder(
@@ -274,10 +329,24 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             );
           },
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
+
+  Widget _softCircle(double size, Color color, double alpha) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      gradient: RadialGradient(
+        colors: [color.withValues(alpha: alpha), color.withValues(alpha: 0)],
+      ),
+    ),
+  );
 
   Widget _brandHeader() {
     return ClipRRect(
