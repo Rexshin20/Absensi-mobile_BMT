@@ -102,7 +102,12 @@ class TodayAttendance {
     required this.date,
     required this.checkInTime,
     required this.status,
+    this.attendanceType = 'office',
+    this.typeLabel,
+    this.note,
     this.office,
+    this.latitude,
+    this.longitude,
     this.distanceM,
     this.source,
     this.photoUrl,
@@ -111,17 +116,29 @@ class TodayAttendance {
   final String date;
   final String checkInTime;
   final String status;
+  final String attendanceType;
+  final String? typeLabel;
+  final String? note;
   final String? office;
+  final double? latitude;
+  final double? longitude;
   final int? distanceM;
   final String? source;
   final String? photoUrl;
+
+  bool get isFieldDuty => attendanceType == 'field';
 
   factory TodayAttendance.fromJson(Map<String, dynamic> json) =>
       TodayAttendance(
         date: json['date'] as String,
         checkInTime: json['check_in_time'] as String,
         status: json['status'] as String,
+        attendanceType: json['attendance_type'] as String? ?? 'office',
+        typeLabel: json['type_label'] as String?,
+        note: json['note'] as String?,
         office: json['office'] as String?,
+        latitude: (json['latitude'] as num?)?.toDouble(),
+        longitude: (json['longitude'] as num?)?.toDouble(),
         distanceM: json['distance_m'] == null
             ? null
             : (json['distance_m'] as num).toInt(),
@@ -135,7 +152,12 @@ class AttendanceRecord {
     required this.date,
     required this.checkInTime,
     required this.status,
+    this.attendanceType = 'office',
+    this.typeLabel,
+    this.note,
     this.office,
+    this.latitude,
+    this.longitude,
     this.distanceM,
     this.source,
     this.photoUrl,
@@ -144,19 +166,30 @@ class AttendanceRecord {
   final String date;
   final String checkInTime;
   final String status;
+  final String attendanceType;
+  final String? typeLabel;
+  final String? note;
   final String? office;
+  final double? latitude;
+  final double? longitude;
   final int? distanceM;
   final String? source;
   final String? photoUrl;
 
   bool get isLate => status == 'Terlambat';
+  bool get isFieldDuty => attendanceType == 'field';
 
   factory AttendanceRecord.fromJson(Map<String, dynamic> json) =>
       AttendanceRecord(
         date: json['date'] as String,
         checkInTime: json['check_in_time'] as String,
         status: json['status'] as String,
+        attendanceType: json['attendance_type'] as String? ?? 'office',
+        typeLabel: json['type_label'] as String?,
+        note: json['note'] as String?,
         office: json['office'] as String?,
+        latitude: (json['latitude'] as num?)?.toDouble(),
+        longitude: (json['longitude'] as num?)?.toDouble(),
         distanceM: json['distance_m'] == null
             ? null
             : (json['distance_m'] as num).toInt(),
@@ -337,11 +370,15 @@ class ApiClient {
     required double latitude,
     required double longitude,
     required Uint8List photoBytes,
+    String type = 'office',
+    String? note,
   }) async {
     final uri = Uri.parse('$apiBase/attendance');
     final request = http.MultipartRequest('POST', uri)
       ..fields['latitude'] = latitude.toStringAsFixed(7)
       ..fields['longitude'] = longitude.toStringAsFixed(7)
+      ..fields['type'] = type
+      ..fields['note'] = note?.trim() ?? ''
       ..headers.addAll({
         'Accept': 'application/json',
         if (hasSession) 'Authorization': 'Bearer $_token',

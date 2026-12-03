@@ -8,6 +8,7 @@ import '../app_theme.dart';
 import '../formatters.dart';
 import '../services/selfie.dart';
 import '../store.dart';
+import '../widgets/office_map.dart';
 
 class AbsenScreen extends StatefulWidget {
   const AbsenScreen({super.key, required this.store});
@@ -28,6 +29,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   String? _locationError;
 
   SelfieShot? _captured;
+  final TextEditingController _noteController = TextEditingController();
+  bool _fieldDuty = false;
 
   @override
   void initState() {
@@ -40,6 +43,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _noteController.dispose();
     _camera?.dispose();
     super.dispose();
   }
@@ -151,7 +155,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     final position = _position;
     final office = widget.store.user?.employee?.office;
 
-    if (photo == null || position == null || office == null) return;
+    if (photo == null || position == null) return;
+    if (!_fieldDuty && office == null) return;
 
     widget.store.markSubmitting(true);
     try {
@@ -159,6 +164,8 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
         latitude: position.latitude,
         longitude: position.longitude,
         photoBytes: photo.bytes,
+        type: _fieldDuty ? 'field' : 'office',
+        note: _fieldDuty ? _noteController.text : null,
       );
 
       if (!mounted) return;
@@ -180,10 +187,53 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  void _showFieldMap() {
+    final office = widget.store.user?.employee?.office;
+    final position = _position;
+    if (position == null) return;
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Lokasi dinas luar'),
+        contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+        content: SizedBox(
+          width: 360,
+          height: 300,
+          child: office == null
+              ? Center(
+                  child: Text(
+                    'GPS ${position.latitude.toStringAsFixed(6)}, '
+                    '${position.longitude.toStringAsFixed(6)}',
+                    textAlign: TextAlign.center,
+                  ),
+                )
+              : OfficeMap(
+                  latitude: office.latitude,
+                  longitude: office.longitude,
+                  radiusMeters: office.radiusM,
+                  userLatitude: position.latitude,
+                  userLongitude: position.longitude,
+                  height: 300,
+                  zoom: 16,
+                  centerOnUser: true,
+                ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final today = widget.store.info?.today;
     final office = widget.store.user?.employee?.office;
-    final alreadyIn = widget.store.info?.today != null;
+    final alreadyIn = today != null;
     final distance = office == null || _position == null
         ? null
         : distanceMeters(
@@ -193,6 +243,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
             office.longitude,
           );
     final inside = distance != null && office != null && distance <= office.radiusM;
+    final showingField = _fieldDuty || (today?.isFieldDuty ?? false);
 
     return Scaffold(
       body: SafeArea(
@@ -204,14 +255,29 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
               child: Column(
                 children: [
                   _header(),
-                  const SizedBox(height: 12),
-                  _locationCard(office?.name, distance, inside, alreadyIn),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
+                  _modeSelector(enabled: !alreadyIn),
+                  if (_fieldDuty && !alreadyIn) ...[
+                    const SizedBox(height: 10),
+                    _noteField(),
+                  ],
+                  const SizedBox(height: 10),
+                  _locationCard(
+                    office?.name,
+                    distance,
+                    inside,
+                    alreadyIn,
+                    showingField,
+                  ),
+                  const SizedBox(height: 10),
                   Expanded(child: _previewCard()),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   _actionPanel(
-                    canCheckIn: office != null && _position != null && inside,
+                    canCheckIn:
+                        _position != null &&
+                        (_fieldDuty || (office != null && inside)),
                     alreadyIn: alreadyIn,
+                    fieldDuty: _fieldDuty,
                   ),
                 ],
               ),
@@ -259,6 +325,60 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _modeSelector({required bool enabled}) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Jenis absen',
+          style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+        ),
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SegmentedButton<String>(
+            segments: const [
+              ButtonSegment(
+                value: 'office',
+                icon: Icon(Icons.business_outlined, size: 18),
+                label: Text('Kantor'),
+              ),
+              ButtonSegment(
+                value: 'field',
+                icon: Icon(Icons.explore_outlined, size: 18),
+                label: Text('Dinas Luar'),
+              ),
+            ],
+            selected: {_fieldDuty ? 'field' : 'office'},
+            showSelectedIcon: false,
+            onSelectionChanged: enabled
+                ? (selection) {
+                    setState(() => _fieldDuty = selection.first == 'field');
+                  }
+                : null,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _noteField() {
+    return TextField(
+      controller: _noteController,
+      maxLength: 255,
+      textInputAction: TextInputAction.done,
+      decoration: const InputDecoration(
+        labelText: 'Keterangan lokasi dinas luar',
+        hintText: 'Contoh: kunjungan nasabah di Pasar Cinde',
+        prefixIcon: Icon(Icons.edit_location_alt_outlined),
+        border: OutlineInputBorder(),
+        isDense: true,
+        counterText: '',
+      ),
     );
   }
 
@@ -422,8 +542,15 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     double? distance,
     bool inside,
     bool alreadyIn,
+    bool fieldDuty,
   ) {
     final colors = Theme.of(context).colorScheme;
+    final position = _position;
+    final hasPosition = position != null;
+    final coordinateText = position == null
+        ? ''
+        : 'GPS ${position.latitude.toStringAsFixed(6)}, '
+            '${position.longitude.toStringAsFixed(6)}';
     final Color statusColor;
     final IconData statusIcon;
     final String statusText;
@@ -440,6 +567,12 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       statusColor = errorMain;
       statusIcon = Icons.gps_off;
       statusText = _locationError!;
+    } else if (fieldDuty) {
+      statusColor = hasPosition ? successMain : warningMain;
+      statusIcon = hasPosition ? Icons.my_location : Icons.location_searching;
+      statusText = hasPosition
+          ? 'Dinas luar aktif — lokasi GPS direkam'
+          : 'Menunggu lokasi GPS dinas luar';
     } else if (distance == null) {
       statusColor = warningMain;
       statusIcon = Icons.location_searching;
@@ -470,7 +603,10 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
               color: statusColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(Icons.location_on_outlined, color: statusColor),
+            child: Icon(
+              fieldDuty ? Icons.explore_outlined : Icons.location_on_outlined,
+              color: statusColor,
+            ),
           ),
           const SizedBox(width: 11),
           Expanded(
@@ -478,7 +614,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  officeName ?? 'Kantor belum diatur',
+                  fieldDuty
+                      ? 'Dinas Luar'
+                      : (officeName ?? 'Kantor belum diatur'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -506,6 +644,18 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     ),
                   ],
                 ),
+                if (fieldDuty && hasPosition) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    coordinateText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
                 if (distance != null && !alreadyIn) ...[
                   const SizedBox(height: 3),
                   Text(
@@ -513,6 +663,19 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     style: TextStyle(
                       fontSize: 11,
                       color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+                if (fieldDuty && hasPosition) ...[
+                  const SizedBox(height: 2),
+                  TextButton.icon(
+                    onPressed: _showFieldMap,
+                    icon: const Icon(Icons.map_outlined, size: 16),
+                    label: const Text('Lihat peta lokasi'),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 28),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                   ),
                 ],
@@ -539,6 +702,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   Widget _actionPanel({
     required bool canCheckIn,
     required bool alreadyIn,
+    required bool fieldDuty,
   }) {
     final colors = Theme.of(context).colorScheme;
     final submitting = widget.store.submitting;
@@ -558,9 +722,13 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     } else if (!photoTaken) {
       helperText = 'Pastikan wajah terlihat jelas sebelum mengambil foto.';
     } else if (!canCheckIn) {
-      helperText = 'Kirim absen aktif setelah lokasi berada dalam radius kantor.';
+      helperText = fieldDuty
+          ? 'Kirim absen aktif setelah lokasi GPS terbaca.'
+          : 'Kirim absen aktif setelah lokasi berada dalam radius kantor.';
     } else {
-      helperText = 'Periksa foto, lalu tekan Kirim Absen.';
+      helperText = fieldDuty
+          ? 'Periksa foto, lalu tekan Kirim Dinas Luar.'
+          : 'Periksa foto, lalu tekan Kirim Absen.';
     }
 
     return Container(
@@ -617,7 +785,13 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                             ),
                           )
                         : const Icon(Icons.check_rounded),
-                    label: Text(submitting ? 'Mengirim...' : 'Kirim Absen'),
+                    label: Text(
+                      submitting
+                          ? 'Mengirim...'
+                          : fieldDuty
+                              ? 'Kirim Dinas Luar'
+                              : 'Kirim Absen',
+                    ),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(52),
                       shape: RoundedRectangleBorder(

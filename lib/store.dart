@@ -65,11 +65,15 @@ class AppStore extends ChangeNotifier {
     required double latitude,
     required double longitude,
     required Uint8List photoBytes,
+    String type = 'office',
+    String? note,
   }) async {
     final result = await _api.checkIn(
       latitude: latitude,
       longitude: longitude,
       photoBytes: photoBytes,
+      type: type,
+      note: note,
     );
     await refresh();
     return result.message;

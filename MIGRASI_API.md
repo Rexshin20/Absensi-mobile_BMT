@@ -59,14 +59,17 @@ mysql -u root -e "CREATE DATABASE absensi_bmt CHARACTER SET utf8mb4 COLLATE utf8
 # 6. Import data lama
 cmd /c "mysql -u root absensi_bmt < D:\absensi-mobile\absensi_bmt.sql"
 
-# 7. Tautkan folder foto absen
+# 7. Terapkan migration terbaru (termasuk kolom Dinas Luar)
+php artisan migrate
+
+# 8. Tautkan folder foto absen
 php artisan storage:link
 
-# 8. Bersihkan cache lama
+# 9. Bersihkan cache lama
 php artisan config:clear
 php artisan cache:clear
 
-# 9. Jalankan server
+# 10. Jalankan server
 php artisan serve --host=0.0.0.0 --port=8000
 ```
 

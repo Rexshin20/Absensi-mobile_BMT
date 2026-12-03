@@ -156,10 +156,18 @@ class RiwayatScreen extends StatelessWidget {
 
   Widget _recordRow(BuildContext context, AttendanceRecord record) {
     final colors = Theme.of(context).colorScheme;
-    final meta =
-        '${record.checkInTime} WIB · ${record.office ?? 'tanpa lokasi'} · '
-        '${record.distanceM == null ? '-' : '${record.distanceM} m'} · '
-        '${record.source ?? '-'}';
+    final place = record.isFieldDuty
+        ? [
+            'Dinas Luar',
+            if (record.note?.trim().isNotEmpty ?? false) record.note!.trim(),
+            if (record.latitude != null && record.longitude != null)
+              'GPS ${record.latitude!.toStringAsFixed(5)}, '
+                  '${record.longitude!.toStringAsFixed(5)}',
+          ].join(' · ')
+        : '${record.office ?? 'tanpa lokasi'} · '
+            '${record.distanceM == null ? '-' : '${record.distanceM} m'}';
+
+    final meta = '${record.checkInTime} WIB · $place · ${record.source ?? '-'}';
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),

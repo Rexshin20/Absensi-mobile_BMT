@@ -24,10 +24,14 @@ flutter run -d chrome --dart-define=API_BASE_URL=http://127.0.0.1:8000/api
 2. Buka menu **Absen**.
 3. Izinkan kamera dan lokasi, lalu pastikan GPS aktif.
 4. Ambil foto selfie.
-5. Jika lokasi berada dalam radius kantor, tekan **Kirim Absen**.
+5. Pilih jenis absen: **Kantor** (harus di dalam radius) atau **Dinas Luar**.
+6. Jika memilih **Dinas Luar**, isi keterangan lokasi bila perlu. Absen tetap
+   diterima di mana pun selama GPS aktif, dan koordinat lokasi ikut tersimpan.
+7. Tekan **Kirim Absen**.
 
-Absen dilakukan satu kali sehari dan tidak ada absen pulang. Jika tombol kirim
-belum aktif, pastikan lokasi sudah ditemukan dan kamu berada di sekitar kantor.
+Absen dilakukan satu kali sehari dan tidak ada absen pulang. Pada mode Kantor,
+tombol kirim baru aktif jika lokasi berada di dalam radius kantor. Pada mode
+Dinas Luar, tombol aktif selama lokasi GPS berhasil dibaca.
 
 Halaman login dan tampilan aplikasi bisa dicoba di browser. Untuk login dan
 absen sungguhan, API harus aktif dan mengizinkan request dari origin aplikasi

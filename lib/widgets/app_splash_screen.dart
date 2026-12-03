@@ -64,7 +64,7 @@ class AppSplashScreen extends StatelessWidget {
                 const Spacer(),
                 Center(
                   child: Text(
-                    'Versi 1.0.0',
+                    'Versi 1.0.1',
                     style: TextStyle(
                       color: colors.onSurfaceVariant,
                       fontSize: 13,

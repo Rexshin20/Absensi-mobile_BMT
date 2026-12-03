@@ -28,6 +28,7 @@ Di-generate otomatis dari project Laravel di `D:\Absensi Bmt`.
 ## Catatan untuk AI Agent
 
 - Semua respons memakai JSON. Field mengikuti yang dibaca `lib/api.dart` di app Flutter.
+- Absen punya dua jenis: `office` (divalidasi radius kantor) dan `field` (Dinas Luar: tanpa radius, tetap wajib GPS + selfie, koordinat dan catatan lokasi disimpan di kolom `attendance_type` dan `field_note`).
 - Absen hanya bisa 1x per hari, memakai selfie + koordinat GPS, dan divalidasi radius kantor.
 - File di bawah ini adalah source apa adanya. Urutan: route -> controller -> model -> service -> config -> migration -> seeder.
 - Folder `resources/views` (panel admin) dan asset tidak disertakan di dokumen ini; fokusnya API backend + skema database.
@@ -923,7 +924,12 @@ class AuthController extends Controller
                 'date' => $today->date->format('Y-m-d'),
                 'check_in_time' => $today->check_in_time->format('H:i'),
                 'status' => $today->statusLabel(),
+                'attendance_type' => $today->attendance_type ?? Attendance::TYPE_OFFICE,
+                'type_label' => $today->typeLabel(),
+                'note' => $today->field_note,
                 'office' => $today->officeLocation?->name,
+                'latitude' => $today->latitude,
+                'longitude' => $today->longitude,
                 'distance_m' => $today->distance_m,
                 'source' => $today->sourceLabel(),
                 'photo_url' => $today->photoUrl(),
@@ -993,6 +999,8 @@ class AttendanceController extends Controller
         $data = $request->validate([
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'type' => ['nullable', 'in:office,field'],
+            'note' => ['nullable', 'string', 'max:255'],
             'photo' => ['required', 'file', 'image', 'mimes:jpg,jpeg,png', 'max:6144'],
         ], [
             'latitude.required' => 'Latitude wajib dikirim.',
@@ -1001,6 +1009,8 @@ class AttendanceController extends Controller
             'longitude.numeric' => 'Longitude harus berupa angka.',
             'latitude.between' => 'Latitude di luar rentang yang valid.',
             'longitude.between' => 'Longitude di luar rentang yang valid.',
+            'type.in' => 'Jenis absen tidak dikenal.',
+            'note.max' => 'Keterangan lokasi maksimal 255 karakter.',
             'photo.required' => 'Foto selfie wajib diambil sebelum absen.',
             'photo.image' => 'Lampiran harus berupa foto.',
             'photo.mimes' => 'Format foto harus JPG atau PNG.',
@@ -1021,7 +1031,9 @@ class AttendanceController extends Controller
                 (float) $data['latitude'],
                 (float) $data['longitude'],
                 now(),
-                'android'
+                'android',
+                $data['type'] ?? Attendance::TYPE_OFFICE,
+                $data['note'] ?? null
             );
         } catch (CheckInFailed $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
@@ -1034,7 +1046,9 @@ class AttendanceController extends Controller
         }
 
         return response()->json([
-            'message' => 'Absen berhasil dicatat.',
+            'message' => $attendance->isFieldDuty()
+                ? 'Absen dinas luar berhasil dicatat.'
+                : 'Absen berhasil dicatat.',
             'attendance' => $this->attendancePayload($attendance, $request),
             'work_start' => AttendanceService::nearestWorkStart(
                 $attendance->officeLocation,
@@ -1099,7 +1113,12 @@ class AttendanceController extends Controller
             'date' => $attendance->date->format('Y-m-d'),
             'check_in_time' => $attendance->check_in_time->format('H:i'),
             'status' => $attendance->statusLabel(),
+            'attendance_type' => $attendance->attendance_type ?? Attendance::TYPE_OFFICE,
+            'type_label' => $attendance->typeLabel(),
+            'note' => $attendance->field_note,
             'office' => $attendance->officeLocation?->name,
+            'latitude' => $attendance->latitude,
+            'longitude' => $attendance->longitude,
             'distance_m' => $attendance->distance_m,
             'source' => $attendance->sourceLabel(),
             'photo_url' => $attendance->photoUrl(),
@@ -1698,8 +1717,11 @@ class AttendanceProofReportController extends Controller
                 'time' => $attendance->check_in_time->format('H:i'),
                 'status' => $attendance->statusLabel(),
                 'status_key' => $attendance->status,
+                'type' => $attendance->typeLabel(),
                 'source' => $attendance->sourceLabel(),
-                'location' => $attendance->officeLocation?->name ?? '—',
+                'location' => $attendance->isFieldDuty()
+                    ? 'Dinas Luar'.($attendance->field_note ? ' · '.$attendance->field_note : '')
+                    : ($attendance->officeLocation?->name ?? '—'),
                 'distance' => number_format($attendance->distance_m, 0, ',', '.'),
                 'coordinates' => number_format($attendance->latitude, 7, '.', ',')
                     .', '.number_format($attendance->longitude, 7, '.', ','),
@@ -2922,6 +2944,10 @@ use Illuminate\Support\Facades\URL;
 
 class Attendance extends Model
 {
+    public const TYPE_OFFICE = 'office';
+
+    public const TYPE_FIELD = 'field';
+
     public const STATUSES = [
         'present' => 'Hadir',
         'late' => 'Terlambat',
@@ -2932,15 +2958,22 @@ class Attendance extends Model
         'android' => 'Android',
     ];
 
+    public const TYPES = [
+        self::TYPE_OFFICE => 'Kantor',
+        self::TYPE_FIELD => 'Dinas Luar',
+    ];
+
     protected $fillable = [
         'employee_id',
         'office_location_id',
         'date',
         'check_in_time',
         'status',
+        'attendance_type',
         'latitude',
         'longitude',
         'distance_m',
+        'field_note',
         'photo_path',
         'source',
     ];
@@ -2966,6 +2999,16 @@ class Attendance extends Model
     public function statusLabel(): string
     {
         return self::STATUSES[$this->status] ?? $this->status;
+    }
+
+    public function typeLabel(): string
+    {
+        return self::TYPES[$this->attendance_type] ?? self::TYPES[self::TYPE_OFFICE];
+    }
+
+    public function isFieldDuty(): bool
+    {
+        return $this->attendance_type === self::TYPE_FIELD;
     }
 
     public function sourceLabel(): string
@@ -3635,10 +3678,18 @@ class AttendanceService
         float $latitude,
         float $longitude,
         ?CarbonInterface $at = null,
-        string $source = 'web'
+        string $source = 'web',
+        string $type = Attendance::TYPE_OFFICE,
+        ?string $fieldNote = null
     ): Attendance {
         $at = Carbon::parse($at ?? now());
         $date = $at->toDateString();
+        $type = $type === Attendance::TYPE_FIELD ? Attendance::TYPE_FIELD : Attendance::TYPE_OFFICE;
+        $fieldNote = $type === Attendance::TYPE_FIELD
+            && $fieldNote !== null
+            && trim($fieldNote) !== ''
+            ? trim($fieldNote)
+            : null;
 
         if (! $employee->is_active) {
             throw new CheckInFailed('Karyawan ini sudah tidak aktif.');
@@ -3648,7 +3699,7 @@ class AttendanceService
             ->filter(fn (OfficeLocation $location) => $location->latitude !== null && $location->longitude !== null)
             ->values();
 
-        if ($locations->isEmpty()) {
+        if ($locations->isEmpty() && $type === Attendance::TYPE_OFFICE) {
             throw new CheckInFailed('Lokasi kantor ' . $employee->name . ' belum diatur. Hubungi admin.');
         }
 
@@ -3672,54 +3723,84 @@ class AttendanceService
         );
 
         if ($workingLocations->isEmpty()) {
-            throw new CheckInFailed(self::DAY_NAMES[$today] . ' adalah hari libur kantor.');
-        }
-
-        $nearest = null;
-        $nearestDistance = INF;
-        $matched = null;
-        $matchedDistance = INF;
-
-        foreach ($workingLocations as $candidate) {
-            $candidateDistance = self::distanceInMeters(
-                $latitude,
-                $longitude,
-                (float) $candidate->latitude,
-                (float) $candidate->longitude
-            );
-
-            if ($candidateDistance < $nearestDistance) {
-                $nearest = $candidate;
-                $nearestDistance = $candidateDistance;
+            // Karyawan tanpa kantor tetap boleh dinas luar mengikuti hari kerja global.
+            if ($type === Attendance::TYPE_OFFICE || $locations->isNotEmpty()) {
+                throw new CheckInFailed(self::DAY_NAMES[$today] . ' adalah hari libur kantor.');
             }
 
-            if ($candidateDistance <= (int) $candidate->radius_m && $candidateDistance < $matchedDistance) {
-                $matched = $candidate;
-                $matchedDistance = $candidateDistance;
+            if (! in_array($today, self::workDays(), true)) {
+                throw new CheckInFailed(self::DAY_NAMES[$today] . ' adalah hari libur kantor.');
             }
         }
 
-        if (! $matched || ! $nearest) {
-            throw new CheckInFailed(sprintf(
-                'Absen ditolak: %s m dari titik kantor terdekat, maksimal %s m.',
-                number_format($nearestDistance, 0, ',', '.'),
-                number_format((int) $nearest->radius_m, 0, ',', '.')
-            ));
+        $location = null;
+        $distance = null;
+
+        if ($type === Attendance::TYPE_OFFICE) {
+            $nearest = null;
+            $nearestDistance = INF;
+            $matched = null;
+            $matchedDistance = INF;
+
+            foreach ($workingLocations as $candidate) {
+                $candidateDistance = self::distanceInMeters(
+                    $latitude,
+                    $longitude,
+                    (float) $candidate->latitude,
+                    (float) $candidate->longitude
+                );
+
+                if ($candidateDistance < $nearestDistance) {
+                    $nearest = $candidate;
+                    $nearestDistance = $candidateDistance;
+                }
+
+                if ($candidateDistance <= (int) $candidate->radius_m && $candidateDistance < $matchedDistance) {
+                    $matched = $candidate;
+                    $matchedDistance = $candidateDistance;
+                }
+            }
+
+            if (! $matched || ! $nearest) {
+                throw new CheckInFailed(sprintf(
+                    'Absen ditolak: %s m dari titik kantor terdekat, maksimal %s m.',
+                    number_format($nearestDistance, 0, ',', '.'),
+                    number_format((int) $nearest->radius_m, 0, ',', '.')
+                ));
+            }
+
+            $location = $matched;
+            $distance = $matchedDistance;
+        } else {
+            // Dinas luar: tanpa batas radius, cukup catat kantor terdekat untuk laporan.
+            foreach ($workingLocations as $candidate) {
+                $candidateDistance = self::distanceInMeters(
+                    $latitude,
+                    $longitude,
+                    (float) $candidate->latitude,
+                    (float) $candidate->longitude
+                );
+
+                if ($distance === null || $candidateDistance < $distance) {
+                    $location = $candidate;
+                    $distance = $candidateDistance;
+                }
+            }
         }
 
-        $location = $matched;
-        $distance = $matchedDistance;
         $workStart = self::nearestWorkStart($location, $at, $employee);
 
         return Attendance::create([
             'employee_id' => $employee->id,
-            'office_location_id' => $location->id,
+            'office_location_id' => $location?->id,
             'date' => $date,
             'check_in_time' => $at->format('H:i:s'),
             'status' => $at->format('H:i') > $workStart ? 'late' : 'present',
+            'attendance_type' => $type,
             'latitude' => $latitude,
             'longitude' => $longitude,
-            'distance_m' => (int) round($distance),
+            'distance_m' => $distance === null ? 0 : (int) round($distance),
+            'field_note' => $fieldNote,
             'source' => $source,
         ]);
     }
@@ -5939,6 +6020,34 @@ return new class extends Migration
                 'work_start_time_2',
                 'work_start_time_3',
             ]);
+        });
+    }
+};
+```
+
+### `database/migrations/2026_12_03_000001_add_type_and_note_to_attendances_table.php`
+
+```php
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::table('attendances', function (Blueprint $table) {
+            $table->string('attendance_type', 20)->default('office')->after('status');
+            $table->string('field_note', 255)->nullable()->after('distance_m');
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('attendances', function (Blueprint $table) {
+            $table->dropColumn(['attendance_type', 'field_note']);
         });
     }
 };

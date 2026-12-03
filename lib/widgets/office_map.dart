@@ -14,6 +14,7 @@ class OfficeMap extends StatelessWidget {
     this.userLatitude,
     this.userLongitude,
     this.zoom = 15.5,
+    this.centerOnUser = false,
   });
 
   final double latitude;
@@ -23,6 +24,7 @@ class OfficeMap extends StatelessWidget {
   final double? userLatitude;
   final double? userLongitude;
   final double zoom;
+  final bool centerOnUser;
 
   @override
   Widget build(BuildContext context) {
@@ -38,10 +40,12 @@ class OfficeMap extends StatelessWidget {
             FlutterMap(
               options: MapOptions(
                 initialCenter: hasUser
-                    ? LatLng(
-                        (office.latitude + userLatitude!) / 2,
-                        (office.longitude + userLongitude!) / 2,
-                      )
+                    ? (centerOnUser
+                        ? LatLng(userLatitude!, userLongitude!)
+                        : LatLng(
+                            (office.latitude + userLatitude!) / 2,
+                            (office.longitude + userLongitude!) / 2,
+                          ))
                     : office,
                 initialZoom: zoom,
                 minZoom: 3,

@@ -249,6 +249,14 @@ class _BerandaScreenState extends State<BerandaScreen> {
                   color: statusColor(context, today.status),
                   dense: true,
                 ),
+              if (alreadyIn && today.isFieldDuty) ...[
+                const SizedBox(width: 6),
+                const StatusChip(
+                  label: 'Dinas Luar',
+                  color: infoMain,
+                  dense: true,
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 14),
@@ -307,6 +315,12 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   Widget _photoStrip(TodayAttendance today) {
     final colors = Theme.of(context).colorScheme;
+    final fieldNote = today.note?.trim();
+    final caption = today.isFieldDuty
+        ? (fieldNote == null || fieldNote.isEmpty
+            ? 'Foto absen dinas luar tersimpan.'
+            : 'Foto absen dinas luar tersimpan: $fieldNote.')
+        : 'Foto absen tersimpan${today.office == null ? '.' : ' di ${today.office}.'}';
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
@@ -333,7 +347,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Foto absen tersimpan${today.office == null ? '.' : ' di ${today.office}.'}',
+              caption,
               style: TextStyle(fontSize: 12.5, color: colors.onSurfaceVariant),
             ),
           ),
@@ -362,7 +376,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
         children: [
           const CardTitle(
             title: 'Lokasi Kantor',
-            subtitle: 'Absen hanya diterima di dalam lingkaran radius.',
+            subtitle: 'Absen kantor wajib di dalam radius; dinas luar tetap merekam GPS.',
           ),
           const SizedBox(height: 12),
           OfficeMap(
