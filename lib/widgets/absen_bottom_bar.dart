@@ -2,6 +2,7 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
+import '../app_config.dart';
 import '../app_theme.dart';
 
 const double _barRadius = 33;
@@ -185,19 +186,21 @@ class AbsenBottomBar extends StatelessWidget {
             iconColor: Colors.white,
             labelColor: Theme.of(context).colorScheme.primary,
           ),
-          const SizedBox(width: 6),
-          _actionButton(
-            context,
-            icon: Icons.explore_rounded,
-            label: 'Dinas',
-            tooltip: 'Absen dinas luar, lokasi GPS direkam',
-            onTap: onFieldDuty,
-            gradient: const [Color(0xFFFFD54F), Color(0xFFF2B705)],
-            iconColor: const Color(0xFF4A3200),
-            labelColor: dark
-                ? const Color(0xFFFFD54F)
-                : const Color(0xFF8A5A00),
-          ),
+          if (fieldDutyEnabled) ...[
+            const SizedBox(width: 6),
+            _actionButton(
+              context,
+              icon: Icons.explore_rounded,
+              label: 'Dinas',
+              tooltip: 'Absen dinas luar, lokasi GPS direkam',
+              onTap: onFieldDuty,
+              gradient: const [Color(0xFFFFD54F), Color(0xFFF2B705)],
+              iconColor: const Color(0xFF4A3200),
+              labelColor: dark
+                  ? const Color(0xFFFFD54F)
+                  : const Color(0xFF8A5A00),
+            ),
+          ],
         ],
       ),
     );

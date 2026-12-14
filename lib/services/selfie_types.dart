@@ -15,9 +15,15 @@ class SelfieCameraException implements Exception {
 }
 
 abstract class SelfieCamera {
+  bool get canSwitchCamera;
+
+  bool get isFrontCamera;
+
   Widget buildPreview();
 
   Future<SelfieShot> capture();
+
+  Future<void> switchCamera();
 
   Future<void> dispose();
 }

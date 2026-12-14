@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../api.dart';
 import '../app_theme.dart';
 import '../formatters.dart';
 import '../push.dart';
@@ -103,10 +104,18 @@ class _ProfilScreenState extends State<ProfilScreen> {
 
         final user = info.user;
         final employee = user.employee;
-        final office = employee?.office;
-        final radius = office == null
+        final offices = employee?.offices ?? const <Office>[];
+        final officeLabel = offices.isEmpty
+            ? 'Belum tersedia'
+            : offices.map((item) => item.name).join(', ');
+        final officeRadiusLabel = offices.isEmpty
+            ? '-'
+            : offices.map((item) => item.radiusM).toSet().length == 1
+                ? '${offices.first.radiusM} meter'
+                : offices.map((item) => '${item.radiusM} m').join(' / ');
+        final radius = offices.isEmpty
             ? 'Radius kantor'
-            : 'Radius ${office.radiusM} m';
+            : 'Radius $officeRadiusLabel';
 
         return Scaffold(
           appBar: AppBar(title: const Text('Profil')),
@@ -134,14 +143,8 @@ class _ProfilScreenState extends State<ProfilScreen> {
                         'Divisi',
                         employee?.division ?? 'Belum tersedia',
                       ),
-                      _dataRow(
-                        'Kantor',
-                        office == null ? 'Belum tersedia' : office.name,
-                      ),
-                      _dataRow(
-                        'Radius absen',
-                        office == null ? '-' : '${office.radiusM} meter',
-                      ),
+                      _dataRow('Kantor', officeLabel),
+                      _dataRow('Radius absen', officeRadiusLabel),
                       _dataRow('Jam masuk', '${info.workStart} WIB'),
                       _dataRow(
                         'Hari kerja',
@@ -168,9 +171,9 @@ class _ProfilScreenState extends State<ProfilScreen> {
                       Divider(height: 20, color: Theme.of(context).colorScheme.outline),
                       _RuleRow(
                         label: radius,
-                        description: office == null
+                        description: offices.isEmpty
                             ? 'Admin belum mengatur radius kantor untuk akun ini.'
-                            : 'Absen di luar radius kantor ditolak.',
+                            : 'Absen di luar radius kantor terdekat ditolak.',
                       ),
                       Divider(height: 20, color: Theme.of(context).colorScheme.outline),
                       _RuleRow(

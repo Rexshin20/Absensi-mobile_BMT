@@ -15,6 +15,7 @@ class OfficeMap extends StatelessWidget {
     this.userLongitude,
     this.zoom = 15.5,
     this.centerOnUser = false,
+    this.showOffice = true,
   });
 
   final double latitude;
@@ -25,6 +26,7 @@ class OfficeMap extends StatelessWidget {
   final double? userLongitude;
   final double zoom;
   final bool centerOnUser;
+  final bool showOffice;
 
   @override
   Widget build(BuildContext context) {
@@ -60,31 +62,33 @@ class OfficeMap extends StatelessWidget {
                   userAgentPackageName: 'com.bmtcindebarokah.absensi_mobile',
                   maxZoom: 19,
                 ),
-                CircleLayer(
-                  circles: [
-                    CircleMarker(
-                      point: office,
-                      radius: radiusMeters.toDouble(),
-                      useRadiusInMeter: true,
-                      color: brandPrimary.withValues(alpha: 0.14),
-                      borderColor: brandPrimary.withValues(alpha: 0.75),
-                      borderStrokeWidth: 1.6,
-                    ),
-                  ],
-                ),
+                if (showOffice)
+                  CircleLayer(
+                    circles: [
+                      CircleMarker(
+                        point: office,
+                        radius: radiusMeters.toDouble(),
+                        useRadiusInMeter: true,
+                        color: brandPrimary.withValues(alpha: 0.14),
+                        borderColor: brandPrimary.withValues(alpha: 0.75),
+                        borderStrokeWidth: 1.6,
+                      ),
+                    ],
+                  ),
                 MarkerLayer(
                   markers: [
-                    Marker(
-                      point: office,
-                      width: 38,
-                      height: 38,
-                      child: const Icon(
-                        Icons.location_pin,
-                        color: brandPrimary,
-                        size: 34,
-                        semanticLabel: 'Kantor',
+                    if (showOffice)
+                      Marker(
+                        point: office,
+                        width: 38,
+                        height: 38,
+                        child: const Icon(
+                          Icons.location_pin,
+                          color: brandPrimary,
+                          size: 34,
+                          semanticLabel: 'Kantor',
+                        ),
                       ),
-                    ),
                     if (hasUser)
                       Marker(
                         point: LatLng(userLatitude!, userLongitude!),

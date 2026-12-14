@@ -5,10 +5,28 @@ import 'selfie_image.dart';
 import 'selfie_types.dart';
 
 class _CameraPackageSelfie implements SelfieCamera {
-  _CameraPackageSelfie(this._controller, {required this.mirrorCapture});
+  _CameraPackageSelfie(
+    this._controller,
+    this._cameras,
+    this._description,
+  );
 
   final CameraController _controller;
-  final bool mirrorCapture;
+  final List<CameraDescription> _cameras;
+  CameraDescription _description;
+
+  @override
+  bool get canSwitchCamera =>
+      _cameras.any(
+        (camera) => camera.lensDirection == CameraLensDirection.front,
+      ) &&
+      _cameras.any(
+        (camera) => camera.lensDirection == CameraLensDirection.back,
+      );
+
+  @override
+  bool get isFrontCamera =>
+      _description.lensDirection == CameraLensDirection.front;
 
   @override
   Widget buildPreview() => CameraPreview(_controller);
@@ -18,27 +36,48 @@ class _CameraPackageSelfie implements SelfieCamera {
     final file = await _controller.takePicture();
     final bytes = await file.readAsBytes();
     return SelfieShot(
-      bytes: mirrorCapture ? mirrorSelfieImage(bytes) : bytes,
+      bytes: isFrontCamera ? mirrorSelfieImage(bytes) : bytes,
     );
+  }
+
+  @override
+  Future<void> switchCamera() async {
+    final targetDirection = isFrontCamera
+        ? CameraLensDirection.back
+        : CameraLensDirection.front;
+    final target = _cameras.firstWhere(
+      (camera) => camera.lensDirection == targetDirection,
+    );
+
+    try {
+      await _controller.setDescription(target);
+      _description = target;
+    } on CameraException catch (error) {
+      debugPrint('Failed to switch selfie camera: $error');
+      throw SelfieCameraException('Kamera gagal diganti. Silakan coba lagi.');
+    }
   }
 
   @override
   Future<void> dispose() => _controller.dispose();
 }
 
-Future<SelfieCamera> openSelfieCamera() async {
+Future<SelfieCamera> openSelfieCamera({bool preferFrontCamera = true}) async {
   final cameras = await availableCameras();
   if (cameras.isEmpty) {
     throw SelfieCameraException('Tidak ada kamera di perangkat ini.');
   }
 
-  final front = cameras.firstWhere(
-    (camera) => camera.lensDirection == CameraLensDirection.front,
+  final preferredDirection = preferFrontCamera
+      ? CameraLensDirection.front
+      : CameraLensDirection.back;
+  final selected = cameras.firstWhere(
+    (camera) => camera.lensDirection == preferredDirection,
     orElse: () => cameras.first,
   );
 
   final controller = CameraController(
-    front,
+    selected,
     ResolutionPreset.medium,
     enableAudio: false,
   );
@@ -61,10 +100,7 @@ Future<SelfieCamera> openSelfieCamera() async {
     );
   }
 
-  return _CameraPackageSelfie(
-    controller,
-    mirrorCapture: front.lensDirection == CameraLensDirection.front,
-  );
+  return _CameraPackageSelfie(controller, cameras, selected);
 }
 
 Future<void> _disposeAfterFailedInitialization(

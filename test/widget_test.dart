@@ -67,7 +67,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: AppSplashScreen()));
 
     expect(find.text('Absensi Cinde'), findsOneWidget);
-    expect(find.text('Versi 1.0.3'), findsOneWidget);
+    expect(find.text('Versi 1.0.4'), findsOneWidget);
     expect(find.bySemanticsLabel('Logo BMT Cinde Barokah'), findsOneWidget);
     expect(
       tester.getCenter(find.bySemanticsLabel('Logo BMT Cinde Barokah')).dx,

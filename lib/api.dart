@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart' show debugPrint, debugPrintStack;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
+import 'formatters.dart';
+
 /// Alamat API Laravel. Untuk uji di HP lewat kabel USB pakai `adb reverse tcp:8000 tcp:8000`
 /// (lihat README). Untuk server asli: flutter build apk --dart-define=API_BASE_URL=https://domain-anda/api
 const String apiBase = String.fromEnvironment(
@@ -54,21 +56,68 @@ class Employee {
     this.position,
     this.division,
     this.office,
+    this.offices = const [],
   });
 
   final String name;
   final String? position;
   final String? division;
   final Office? office;
+  final List<Office> offices;
 
-  factory Employee.fromJson(Map<String, dynamic> json) => Employee(
-        name: json['name'] as String,
-        position: json['position'] as String?,
-        division: json['division'] as String?,
-        office: json['office'] == null
-            ? null
-            : Office.fromJson(json['office'] as Map<String, dynamic>),
+  /// Pilih kantor terdekat dari semua lokasi yang boleh dipakai.
+  Office? nearestOffice(double? latitude, double? longitude) {
+    final list = offices.isNotEmpty
+        ? offices
+        : (office == null ? const <Office>[] : <Office>[office!]);
+
+    if (list.isEmpty) return null;
+    if (latitude == null || longitude == null) return office ?? list.first;
+
+    var nearest = list.first;
+    var nearestDistance = distanceMeters(
+      latitude,
+      longitude,
+      nearest.latitude,
+      nearest.longitude,
+    );
+
+    for (final candidate in list.skip(1)) {
+      final candidateDistance = distanceMeters(
+        latitude,
+        longitude,
+        candidate.latitude,
+        candidate.longitude,
       );
+
+      if (candidateDistance < nearestDistance) {
+        nearest = candidate;
+        nearestDistance = candidateDistance;
+      }
+    }
+
+    return nearest;
+  }
+
+  factory Employee.fromJson(Map<String, dynamic> json) {
+    final office = json['office'] == null
+        ? null
+        : Office.fromJson(json['office'] as Map<String, dynamic>);
+    final offices = (json['offices'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .map(Office.fromJson)
+        .toList(growable: false);
+
+    return Employee(
+      name: json['name'] as String,
+      position: json['position'] as String?,
+      division: json['division'] as String?,
+      office: office,
+      offices: offices.isNotEmpty
+          ? offices
+          : (office == null ? const <Office>[] : <Office>[office]),
+    );
+  }
 }
 
 class AppUser {

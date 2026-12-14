@@ -10,11 +10,18 @@ import 'selfie_types.dart';
 int _viewCounter = 0;
 
 class _UserMediaSelfie implements SelfieCamera {
-  _UserMediaSelfie(this._video, this._stream, this._viewId);
+  _UserMediaSelfie(this._video, this._stream, this._viewId, this._isFrontCamera);
 
-  final web.HTMLVideoElement _video;
-  final web.MediaStream _stream;
-  final String _viewId;
+  web.HTMLVideoElement _video;
+  web.MediaStream _stream;
+  String _viewId;
+  bool _isFrontCamera;
+
+  @override
+  bool get canSwitchCamera => true;
+
+  @override
+  bool get isFrontCamera => _isFrontCamera;
 
   @override
   Widget buildPreview() => HtmlElementView(viewType: _viewId);
@@ -48,6 +55,34 @@ class _UserMediaSelfie implements SelfieCamera {
   }
 
   @override
+  Future<void> switchCamera() async {
+    final useFrontCamera = !_isFrontCamera;
+    final web.MediaStream nextStream;
+    try {
+      nextStream = await web.window.navigator.mediaDevices
+          .getUserMedia(
+            web.MediaStreamConstraints(
+              video: web.MediaTrackConstraints(
+                facingMode: web.ConstrainDOMStringParameters(
+                  exact: (useFrontCamera ? 'user' : 'environment').toJS,
+                ),
+              ),
+            ),
+          )
+          .toDart;
+    } catch (error) {
+      throw SelfieCameraException(_cameraMessage(error.toString()));
+    }
+
+    final previousStream = _stream;
+    previousStream.getTracks().toDart.forEach((track) => track.stop());
+    _stream = nextStream;
+    _video = _createVideo(nextStream);
+    _viewId = _registerVideo(_video);
+    _isFrontCamera = useFrontCamera;
+  }
+
+  @override
   Future<void> dispose() async {
     for (final track in _stream.getTracks().toDart) {
       track.stop();
@@ -56,7 +91,7 @@ class _UserMediaSelfie implements SelfieCamera {
   }
 }
 
-Future<SelfieCamera> openSelfieCamera() async {
+Future<SelfieCamera> openSelfieCamera({bool preferFrontCamera = true}) async {
   final web.MediaStream stream;
   try {
     final result = await web.window.navigator.mediaDevices
@@ -64,7 +99,7 @@ Future<SelfieCamera> openSelfieCamera() async {
           web.MediaStreamConstraints(
             video: web.MediaTrackConstraints(
               facingMode: web.ConstrainDOMStringParameters(
-                ideal: 'user'.toJS,
+                ideal: (preferFrontCamera ? 'user' : 'environment').toJS,
               ),
             ),
           ),
@@ -75,20 +110,29 @@ Future<SelfieCamera> openSelfieCamera() async {
     throw SelfieCameraException(_cameraMessage(error.toString()));
   }
 
-  final video = web.HTMLVideoElement()
-    ..autoplay = true
-    ..muted = true
-    ..playsInline = true
-    ..style.width = '100%'
-    ..style.height = '100%'
-    ..style.objectFit = 'cover'
-    ..style.display = 'block'
-    ..srcObject = stream;
+  final video = _createVideo(stream);
+  return _UserMediaSelfie(
+    video,
+    stream,
+    _registerVideo(video),
+    preferFrontCamera,
+  );
+}
 
+web.HTMLVideoElement _createVideo(web.MediaStream stream) => web.HTMLVideoElement()
+  ..autoplay = true
+  ..muted = true
+  ..playsInline = true
+  ..style.width = '100%'
+  ..style.height = '100%'
+  ..style.objectFit = 'cover'
+  ..style.display = 'block'
+  ..srcObject = stream;
+
+String _registerVideo(web.HTMLVideoElement video) {
   final viewId = 'selfie-camera-${_viewCounter++}';
   ui_web.platformViewRegistry.registerViewFactory(viewId, (int id) => video);
-
-  return _UserMediaSelfie(video, stream, viewId);
+  return viewId;
 }
 
 String _cameraMessage(String error) {

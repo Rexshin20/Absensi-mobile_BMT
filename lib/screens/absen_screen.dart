@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../api.dart';
+import '../app_config.dart';
 import '../app_theme.dart';
 import '../formatters.dart';
 import '../services/selfie.dart';
@@ -28,6 +29,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   SelfieCamera? _camera;
   bool _cameraLoading = true;
   String? _cameraError;
+  bool _preferFrontCamera = true;
 
   Position? _position;
   bool _locating = true;
@@ -37,12 +39,17 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
   SelfieShot? _captured;
   final TextEditingController _noteController = TextEditingController();
+
+  Office? _nearestOffice() {
+    final employee = widget.store.user?.employee;
+    return employee?.nearestOffice(_position?.latitude, _position?.longitude);
+  }
   bool _fieldDuty = false;
 
   @override
   void initState() {
     super.initState();
-    _fieldDuty = widget.initialFieldDuty;
+    _fieldDuty = fieldDutyEnabled && widget.initialFieldDuty;
     WidgetsBinding.instance.addObserver(this);
     _openCamera();
     _locate();
@@ -73,7 +80,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     });
 
     try {
-      final camera = await openSelfieCamera();
+      final camera = await openSelfieCamera(
+        preferFrontCamera: backCameraEnabled ? _preferFrontCamera : true,
+      );
       if (!mounted) {
         await camera.dispose();
         return;
@@ -173,7 +182,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
   Future<void> _capture() async {
     final camera = _camera;
-    if (camera == null) {
+    if (camera == null || _cameraLoading) {
       _snack('Kamera belum siap.');
       return;
     }
@@ -187,10 +196,32 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _switchCamera() async {
+    if (!backCameraEnabled) return;
+    final camera = _camera;
+    if (camera == null || !camera.canSwitchCamera || _cameraLoading) return;
+
+    setState(() {
+      _cameraLoading = true;
+      _captured = null;
+    });
+
+    try {
+      await camera.switchCamera();
+      _preferFrontCamera = camera.isFrontCamera;
+      if (!mounted) return;
+      setState(() => _cameraLoading = false);
+    } on SelfieCameraException catch (error) {
+      if (!mounted) return;
+      setState(() => _cameraLoading = false);
+      _snack(error.message);
+    }
+  }
+
   Future<void> _submit() async {
     final photo = _captured;
     final position = _position;
-    final office = widget.store.user?.employee?.office;
+    final office = _nearestOffice();
 
     if (photo == null || position == null) return;
     if (!_fieldDuty && office == null) return;
@@ -225,7 +256,6 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   }
 
   void _showFieldMap() {
-    final office = widget.store.user?.employee?.office;
     final position = _position;
     if (position == null) return;
 
@@ -247,22 +277,17 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
-              if (office == null)
-                const SizedBox(
-                  height: 260,
-                  child: Center(child: Text('Lokasi GPS terekam')),
-                )
-              else
-                OfficeMap(
-                  latitude: office.latitude,
-                  longitude: office.longitude,
-                  radiusMeters: office.radiusM,
-                  userLatitude: position.latitude,
-                  userLongitude: position.longitude,
-                  height: 260,
-                  zoom: 16,
-                  centerOnUser: true,
-                ),
+              OfficeMap(
+                latitude: position.latitude,
+                longitude: position.longitude,
+                radiusMeters: 0,
+                userLatitude: position.latitude,
+                userLongitude: position.longitude,
+                height: 260,
+                zoom: 16,
+                centerOnUser: true,
+                showOffice: false,
+              ),
             ],
           ),
         ),
@@ -279,7 +304,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final today = widget.store.info?.today;
-    final office = widget.store.user?.employee?.office;
+    final office = _nearestOffice();
     final alreadyIn = today != null;
     final distance = office == null || _position == null
         ? null
@@ -465,6 +490,27 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                       ),
                     ],
                   ),
+                ),
+              ),
+            if (backCameraEnabled &&
+                !_cameraLoading &&
+                _cameraError == null &&
+                photo == null &&
+                camera?.canSwitchCamera == true)
+              Positioned(
+                top: 10,
+                right: 10,
+                child: IconButton(
+                  tooltip: camera!.isFrontCamera
+                      ? 'Gunakan kamera belakang'
+                      : 'Gunakan kamera depan',
+                  onPressed: _switchCamera,
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.black.withValues(alpha: 0.48),
+                    foregroundColor: Colors.white,
+                    shape: const CircleBorder(),
+                  ),
+                  icon: const Icon(Icons.cameraswitch_rounded),
                 ),
               ),
             if (photo != null)
@@ -666,7 +712,7 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
                     ),
                   ),
                 ],
-                if (distance != null && !alreadyIn) ...[
+                if (!fieldDuty && distance != null && !alreadyIn) ...[
                   const SizedBox(height: 3),
                   Text(
                     'Jarak ke kantor ${formatDistance(distance)}',
