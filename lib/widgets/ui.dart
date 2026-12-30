@@ -269,39 +269,69 @@ class EmptyState extends StatelessWidget {
   }
 }
 
-class ErrorBanner extends StatelessWidget {
-  const ErrorBanner({super.key, required this.message, this.onRetry});
+/// Tampilan error satu halaman penuh saat server atau internet tidak dapat
+/// dijangkau, dengan tombol untuk mencoba memuat ulang data.
+class ErrorState extends StatelessWidget {
+  const ErrorState({
+    super.key,
+    required this.message,
+    required this.onRetry,
+    this.retrying = false,
+  });
 
   final String message;
-  final VoidCallback? onRetry;
+  final VoidCallback onRetry;
+  final bool retrying;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: colors.error.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: colors.error.withValues(alpha: 0.35)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.error_outline, size: 20, color: colors.error),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.cloud_off_rounded,
+              size: 60,
+              color: colors.onSurfaceVariant.withValues(alpha: 0.6),
+            ),
+            const SizedBox(height: 16),
+            Text(
               message,
-              style: TextStyle(fontSize: 13, color: colors.onSurface),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.45,
+                fontWeight: FontWeight.w500,
+                color: colors.onSurfaceVariant,
+              ),
             ),
-          ),
-          if (onRetry != null)
-            TextButton(
-              onPressed: onRetry,
-              style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
-              child: const Text('Coba lagi'),
+            const SizedBox(height: 20),
+            OutlinedButton.icon(
+              onPressed: retrying ? null : onRetry,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: colors.primary,
+                side: BorderSide(color: colors.outline),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 12,
+                ),
+                shape: const StadiumBorder(),
+                minimumSize: const Size(0, 46),
+              ),
+              icon: retrying
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.refresh_rounded, size: 20),
+              label: const Text('Coba lagi'),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }

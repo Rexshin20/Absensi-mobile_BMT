@@ -127,6 +127,37 @@ void main() {
     expect(find.text('Password wajib diisi.'), findsOneWidget);
   });
 
+  testWidgets('error state shows message and retry button on narrow screen', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    var retried = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildAppTheme(),
+        home: Scaffold(
+          body: ErrorState(
+            message:
+                'Gagal terhubung ke server. Periksa koneksi internet kamu lalu coba lagi.',
+            onRetry: () => retried++,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byIcon(Icons.cloud_off_rounded), findsOneWidget);
+    expect(find.textContaining('Gagal terhubung ke server'), findsOneWidget);
+    await tester.tap(find.text('Coba lagi'));
+    await tester.pump();
+    expect(retried, 1);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('attendance summary fits a narrow mobile screen', (tester) async {
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;

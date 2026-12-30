@@ -31,7 +31,6 @@ class AppStore extends ChangeNotifier {
 
   Future<void> refresh() async {
     loading = true;
-    error = null;
     notifyListeners();
 
     try {
@@ -54,10 +53,26 @@ class AppStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Dipakai tombol "Coba lagi" dan tarik untuk menyegarkan halaman.
+  /// Error sudah disimpan di [error] sehingga tidak perlu dilempar ulang.
+  Future<void> retry() async {
+    try {
+      await refresh();
+    } on ApiException {
+      // Pesan error sudah ditampilkan lewat [error].
+    }
+  }
+
   Future<void> loadMonth(String value) async {
     month = value;
+    loading = true;
+    error = null;
     notifyListeners();
-    await _run(() async => history = await _api.fetchHistory(month));
+    final failure = await _run(
+      () async => history = await _api.fetchHistory(month),
+    );
+    loading = false;
+    error = failure;
     notifyListeners();
   }
 
@@ -75,7 +90,22 @@ class AppStore extends ChangeNotifier {
       type: type,
       note: note,
     );
-    await refresh();
+
+    // Absen sudah tersimpan di server. Kalau muat ulang data gagal karena
+    // sinyal putus sesaat, tetap anggap absen berhasil (jangan muncul pesan
+    // error yang membuat pengguna mengirim absen ulang).
+    try {
+      await refresh();
+      if (info != null && error != null) {
+        error = null;
+        notifyListeners();
+      }
+    } on ApiException {
+      loading = false;
+      if (info != null) error = null;
+      notifyListeners();
+    }
+
     return result.message;
   }
 

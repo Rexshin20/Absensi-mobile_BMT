@@ -10,6 +10,7 @@ import '../formatters.dart';
 import '../services/selfie.dart';
 import '../store.dart';
 import '../widgets/office_map.dart';
+import '../widgets/ui.dart';
 
 class AbsenScreen extends StatefulWidget {
   const AbsenScreen({
@@ -237,8 +238,9 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
       );
 
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context)
+      messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(message)));
     } on ApiException catch (error) {
@@ -303,59 +305,100 @@ class _AbsenScreenState extends State<AbsenScreen> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) {
-    final today = widget.store.info?.today;
-    final office = _nearestOffice();
-    final alreadyIn = today != null;
-    final distance = office == null || _position == null
-        ? null
-        : distanceMeters(
-            _position!.latitude,
-            _position!.longitude,
-            office.latitude,
-            office.longitude,
+    return ListenableBuilder(
+      listenable: widget.store,
+      builder: (context, _) {
+        if (widget.store.error != null) {
+          return Scaffold(
+            body: SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: _header(),
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                          child: Column(
+                            children: [
+                              const SizedBox(height: 60),
+                              ErrorState(
+                                message: widget.store.error!,
+                                onRetry: widget.store.retry,
+                                retrying: widget.store.loading,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           );
-    final inside = distance != null && office != null && distance <= office.radiusM;
-    final showingField = _fieldDuty || (today?.isFieldDuty ?? false);
+        }
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-              child: Column(
-                children: [
-                  _header(),
-                  if (_fieldDuty && !alreadyIn) ...[
-                    const SizedBox(height: 10),
-                    const SizedBox(height: 10),
-                    _noteField(),
-                  ],
-                  const SizedBox(height: 10),
-                  _locationCard(
-                    office?.name,
-                    distance,
-                    inside,
-                    alreadyIn,
-                    showingField,
+        final today = widget.store.info?.today;
+        final office = _nearestOffice();
+        final alreadyIn = today != null;
+        final distance = office == null || _position == null
+            ? null
+            : distanceMeters(
+                _position!.latitude,
+                _position!.longitude,
+                office.latitude,
+                office.longitude,
+              );
+        final inside =
+            distance != null && office != null && distance <= office.radiusM;
+        final showingField = _fieldDuty || (today?.isFieldDuty ?? false);
+
+        return Scaffold(
+          body: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Column(
+                    children: [
+                      _header(),
+                      if (_fieldDuty && !alreadyIn) ...[
+                        const SizedBox(height: 10),
+                        const SizedBox(height: 10),
+                        _noteField(),
+                      ],
+                      const SizedBox(height: 10),
+                      _locationCard(
+                        office?.name,
+                        distance,
+                        inside,
+                        alreadyIn,
+                        showingField,
+                      ),
+                      const SizedBox(height: 10),
+                      Expanded(child: _previewCard()),
+                      const SizedBox(height: 10),
+                      _actionPanel(
+                        canCheckIn:
+                            _position != null &&
+                            (_fieldDuty || (office != null && inside)),
+                        alreadyIn: alreadyIn,
+                        fieldDuty: _fieldDuty,
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 10),
-                  Expanded(child: _previewCard()),
-                  const SizedBox(height: 10),
-                  _actionPanel(
-                    canCheckIn:
-                        _position != null &&
-                        (_fieldDuty || (office != null && inside)),
-                    alreadyIn: alreadyIn,
-                    fieldDuty: _fieldDuty,
-                  ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 

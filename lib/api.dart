@@ -448,12 +448,14 @@ class ApiClient {
         await request.send().timeout(const Duration(seconds: 45)),
       );
     } on TimeoutException {
-      throw ApiException('Server tidak menjawab saat mengirim absen. Coba lagi.');
+      throw ApiException(
+        'Koneksi terlalu lambat saat mengirim absen. Periksa sinyal lalu coba lagi.',
+      );
     } catch (error, stackTrace) {
       debugPrint('API request failed ($uri): $error');
       debugPrintStack(stackTrace: stackTrace);
       throw ApiException(
-        'Tidak bisa terhubung ke server. Pastikan API aktif dan alamat server dapat dijangkau HP.',
+        'Gagal terhubung ke server. Periksa koneksi internet kamu lalu coba lagi.',
       );
     }
 
@@ -552,37 +554,53 @@ class ApiClient {
       if (withAuth && hasSession) 'Authorization': 'Bearer $_token',
     };
 
-    http.Response response;
-    try {
-      final future = switch (method) {
-        'GET' => _client.get(uri, headers: headers),
-        'POST' => _client.post(
-            uri,
-            headers: headers,
-            body: body == null ? null : jsonEncode(body),
-          ),
-        _ => throw ArgumentError('Metode $method belum didukung.'),
-      };
-      response = await future.timeout(const Duration(seconds: 20));
-    } on TimeoutException {
-      throw ApiException('Server tidak menjawab. Coba lagi sebentar lagi.');
-    } catch (error, stackTrace) {
-      debugPrint('API request failed ($uri): $error');
-      debugPrintStack(stackTrace: stackTrace);
-      throw ApiException(
-        'Tidak bisa terhubung ke server. Pastikan API aktif dan alamat server dapat dijangkau HP.',
-      );
+    http.Response? response;
+    final attempts = method == 'GET' ? 2 : 1;
+
+    for (var attempt = 1; attempt <= attempts; attempt++) {
+      try {
+        final future = switch (method) {
+          'GET' => _client.get(uri, headers: headers),
+          'POST' => _client.post(
+              uri,
+              headers: headers,
+              body: body == null ? null : jsonEncode(body),
+            ),
+          _ => throw ArgumentError('Metode $method belum didukung.'),
+        };
+        response = await future.timeout(const Duration(seconds: 20));
+        break;
+      } on TimeoutException {
+        throw ApiException(
+          'Koneksi ke server terlalu lama. Periksa sinyal lalu coba lagi.',
+        );
+      } catch (error, stackTrace) {
+        debugPrint('API request failed ($uri): $error');
+        debugPrintStack(stackTrace: stackTrace);
+
+        // Koneksi HP kadang putus sesaat (pindah sinyal/Wi-Fi). GET aman
+        // diulang sekali; POST tidak diulang otomatis agar absen tidak dobel.
+        if (attempt < attempts) {
+          await Future<void>.delayed(const Duration(milliseconds: 600));
+          continue;
+        }
+
+        throw ApiException(
+          'Gagal terhubung ke server. Periksa koneksi internet kamu lalu coba lagi.',
+        );
+      }
     }
 
-    final decoded = _decode(response);
+    final result = response!;
+    final decoded = _decode(result);
 
-    if (response.statusCode >= 200 && response.statusCode < 300) {
+    if (result.statusCode >= 200 && result.statusCode < 300) {
       return decoded;
     }
 
     throw ApiException(
-      _messageFrom(decoded, response.statusCode),
-      statusCode: response.statusCode,
+      _messageFrom(decoded, result.statusCode),
+      statusCode: result.statusCode,
     );
   }
 
@@ -597,6 +615,10 @@ class ApiClient {
   }
 
   String _messageFrom(dynamic decoded, int statusCode) {
+    if (statusCode == 401) {
+      return 'Sesi kamu sudah berakhir. Silakan masuk kembali.';
+    }
+
     if (decoded is Map<String, dynamic>) {
       final errors = decoded['errors'];
       if (errors is Map<String, dynamic>) {
@@ -605,8 +627,21 @@ class ApiClient {
         }
       }
       final message = decoded['message'];
-      if (message is String && message.isNotEmpty) return message;
+      if (message is String &&
+          message.isNotEmpty &&
+          message != 'Unauthenticated.') {
+        return message;
+      }
     }
-    return 'Permintaan gagal ($statusCode).';
+
+    if (statusCode == 429) {
+      return 'Terlalu banyak percobaan. Tunggu sebentar lalu coba lagi.';
+    }
+
+    if (statusCode >= 500) {
+      return 'Server sedang bermasalah. Coba lagi beberapa saat.';
+    }
+
+    return 'Permintaan belum berhasil. Coba lagi.';
   }
 }

@@ -59,24 +59,41 @@ class _BerandaScreenState extends State<BerandaScreen> {
             bottom: false,
             child: ResponsivePage(
               child: RefreshIndicator(
-                onRefresh: store.refresh,
+                onRefresh: store.retry,
                 child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-                  children: [
-                    if (info == null)
-                      _loadingOrError(store)
-                    else ...[
-                      _topBar(store),
-                      SizedBox(height: info.today == null ? 8 : 14),
-                      if (info.today != null) ...[
-                        _checkInCard(store),
-                        const SizedBox(height: 12),
-                      ],
-                      _quickActions(store),
-                      const SizedBox(height: 12),
-                      _mapCard(store),
-                    ],
-                  ],
+                  children: store.error != null
+                      ? [
+                          const SizedBox(height: 68),
+                          ErrorState(
+                            message: store.error!,
+                            onRetry: store.retry,
+                            retrying: store.loading,
+                          ),
+                        ]
+                      : info == null
+                      ? [
+                          const Padding(
+                            padding: EdgeInsets.only(top: 108),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: brandPrimary,
+                              ),
+                            ),
+                          ),
+                        ]
+                      : [
+                          _topBar(store),
+                          SizedBox(height: info.today == null ? 8 : 14),
+                          if (info.today != null) ...[
+                            _checkInCard(store),
+                            const SizedBox(height: 12),
+                          ],
+                          _quickActions(store),
+                          const SizedBox(height: 12),
+                          _mapCard(store),
+                        ],
                 ),
               ),
             ),
@@ -145,7 +162,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
               ),
               IconButton(
                 tooltip: 'Muat ulang',
-                onPressed: store.loading ? null : store.refresh,
+                onPressed: store.loading ? null : store.retry,
                 style: IconButton.styleFrom(
                   backgroundColor: Colors.white.withValues(alpha: 0.12),
                   foregroundColor: Colors.white,
@@ -490,19 +507,4 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  Widget _loadingOrError(AppStore store) {
-    if (store.error != null) {
-      return Column(
-        children: [
-          const SizedBox(height: 40),
-          ErrorBanner(message: store.error!, onRetry: store.refresh),
-        ],
-      );
-    }
-
-    return const Padding(
-      padding: EdgeInsets.only(top: 120),
-      child: Center(child: CircularProgressIndicator(color: brandPrimary)),
-    );
-  }
 }

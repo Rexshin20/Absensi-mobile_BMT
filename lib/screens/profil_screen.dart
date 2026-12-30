@@ -83,22 +83,32 @@ class _ProfilScreenState extends State<ProfilScreen> {
       listenable: widget.store,
       builder: (context, _) {
         final info = widget.store.info;
-        if (info == null) {
+        if (info == null || widget.store.error != null) {
           return Scaffold(
             appBar: AppBar(title: const Text('Profil')),
-            body: widget.store.error != null
-                ? Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: ErrorBanner(
-                      message: widget.store.error!,
-                      onRetry: widget.store.refresh,
+            body: ResponsivePage(
+              child: widget.store.error != null
+                  ? RefreshIndicator(
+                      onRefresh: widget.store.retry,
+                      child: ListView(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                        children: [
+                          const SizedBox(height: 80),
+                          ErrorState(
+                            message: widget.store.error!,
+                            onRetry: widget.store.retry,
+                            retrying: widget.store.loading,
+                          ),
+                        ],
+                      ),
+                    )
+                  : Center(
+                      child: CircularProgressIndicator(
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
                     ),
-                  )
-                : Center(
-                    child: CircularProgressIndicator(
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                  ),
+            ),
           );
         }
 

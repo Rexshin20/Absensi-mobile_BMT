@@ -29,73 +29,83 @@ class RiwayatScreen extends StatelessWidget {
             actions: [
               IconButton(
                 tooltip: 'Muat ulang',
-                onPressed: store.loading ? null : store.refresh,
+                onPressed: store.loading ? null : store.retry,
                 icon: const Icon(Icons.refresh),
               ),
             ],
           ),
           body: ResponsivePage(
             child: RefreshIndicator(
-              onRefresh: store.refresh,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
-                children: [
-                  _monthBar(context),
-                  const SizedBox(height: 8),
-                  if (store.error != null) ...[
-                    ErrorBanner(message: store.error!, onRetry: store.refresh),
-                    const SizedBox(height: 12),
-                  ],
-                  if (history == null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 60),
-                      child: Center(
-                        child: CircularProgressIndicator(
-                          color: Theme.of(context).colorScheme.primary,
+              onRefresh: store.retry,
+              child: store.error != null
+                  ? ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 104),
+                      children: [
+                        const SizedBox(height: 80),
+                        ErrorState(
+                          message: store.error!,
+                          onRetry: store.retry,
+                          retrying: store.loading,
                         ),
-                      ),
+                      ],
                     )
-                  else ...[
-                    SectionCard(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 14,
-                      ),
-                      child: MonthLedger(
-                        items: [
-                          LedgerMetric(
-                            value: history.summary.present,
-                            label: 'Tepat waktu',
+                  : ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 104),
+                      children: [
+                        _monthBar(context),
+                        const SizedBox(height: 8),
+                        if (history == null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 60),
+                            child: Center(
+                              child: CircularProgressIndicator(
+                                color: Theme.of(context).colorScheme.primary,
+                              ),
+                            ),
+                          )
+                        else ...[
+                          SectionCard(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 14,
+                            ),
+                            child: MonthLedger(
+                              items: [
+                                LedgerMetric(
+                                  value: history.summary.present,
+                                  label: 'Tepat waktu',
+                                ),
+                                LedgerMetric(
+                                  value: history.summary.late,
+                                  label: 'Terlambat',
+                                  alert: history.summary.late > 0,
+                                ),
+                                LedgerMetric(
+                                  value: history.summary.leave,
+                                  label: 'Hari izin',
+                                ),
+                                LedgerMetric(
+                                  value: history.summary.workDays,
+                                  label: 'Hari kerja',
+                                ),
+                              ],
+                            ),
                           ),
-                          LedgerMetric(
-                            value: history.summary.late,
-                            label: 'Terlambat',
-                            alert: history.summary.late > 0,
-                          ),
-                          LedgerMetric(
-                            value: history.summary.leave,
-                            label: 'Hari izin',
-                          ),
-                          LedgerMetric(
-                            value: history.summary.workDays,
-                            label: 'Hari kerja',
-                          ),
+                          const SizedBox(height: 12),
+                          if (history.records.isEmpty)
+                            const SectionCard(
+                              child: EmptyState(
+                                icon: Icons.event_busy_outlined,
+                                message: 'Belum ada absen pada bulan ini.',
+                              ),
+                            )
+                          else
+                            _recordsCard(context, history.records),
                         ],
-                      ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    if (history.records.isEmpty)
-                      const SectionCard(
-                        child: EmptyState(
-                          icon: Icons.event_busy_outlined,
-                          message: 'Belum ada absen pada bulan ini.',
-                        ),
-                      )
-                    else
-                      _recordsCard(context, history.records),
-                  ],
-                ],
-              ),
             ),
           ),
         );

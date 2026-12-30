@@ -13,8 +13,9 @@ class IzinScreen extends StatelessWidget {
 
   Future<void> _openForm(BuildContext context) async {
     if (store.leaveTypes.isEmpty) {
-      await store.refresh();
+      await store.retry();
       if (!context.mounted) return;
+      if (store.error != null) return;
     }
 
     if (store.leaveTypes.isEmpty) {
@@ -57,7 +58,7 @@ class IzinScreen extends StatelessWidget {
             actions: [
               IconButton(
                 tooltip: 'Muat ulang',
-                onPressed: store.loading ? null : store.refresh,
+                onPressed: store.loading ? null : store.retry,
                 icon: const Icon(Icons.refresh),
               ),
             ],
@@ -66,8 +67,9 @@ class IzinScreen extends StatelessWidget {
             children: [
               ResponsivePage(
                 child: RefreshIndicator(
-                  onRefresh: store.refresh,
+                  onRefresh: store.retry,
                   child: ListView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     padding: EdgeInsets.fromLTRB(
                       16,
                       12,
@@ -76,13 +78,13 @@ class IzinScreen extends StatelessWidget {
                     ),
                     children: [
                       if (store.error != null) ...[
-                        ErrorBanner(
+                        const SizedBox(height: 80),
+                        ErrorState(
                           message: store.error!,
-                          onRetry: store.refresh,
+                          onRetry: store.retry,
+                          retrying: store.loading,
                         ),
-                        const SizedBox(height: 12),
-                      ],
-                      if (store.loading && leaves.isEmpty)
+                      ] else if (store.loading && leaves.isEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 60),
                           child: Center(
@@ -105,18 +107,19 @@ class IzinScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              Positioned(
-                right: 16,
-                bottom: bottomBarHeight + 12,
-                child: FloatingActionButton.extended(
-                  heroTag: 'ajukan-izin',
-                  backgroundColor: colors.primary,
-                  foregroundColor: colors.onPrimary,
-                  onPressed: () => _openForm(context),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Ajukan izin'),
+              if (store.error == null)
+                Positioned(
+                  right: 16,
+                  bottom: bottomBarHeight + 12,
+                  child: FloatingActionButton.extended(
+                    heroTag: 'ajukan-izin',
+                    backgroundColor: colors.primary,
+                    foregroundColor: colors.onPrimary,
+                    onPressed: () => _openForm(context),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Ajukan izin'),
+                  ),
                 ),
-              ),
             ],
           ),
         );
