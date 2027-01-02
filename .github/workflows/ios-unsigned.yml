@@ -55,6 +55,23 @@ jobs:
           flutter --version
           xcodebuild -version
 
+      - name: Validate and normalize API_BASE_URL
+        id: api_url
+        run: |
+          RAW_URL="${{ inputs.api_base_url }}"
+          # Hapus spasi & trailing slash di belakang
+          CLEAN_URL="$(echo "$RAW_URL" | xargs | sed 's:/*$::')"
+          if [[ ! "$CLEAN_URL" =~ ^https?:// ]]; then
+            echo "::error::api_base_url harus diawali http:// atau https:// (contoh: https://domain-kamu.com/api)"
+            exit 1
+          fi
+          if [[ "$CLEAN_URL" != */api ]]; then
+            echo "::error::api_base_url wajib diakhiri /api tanpa slash di belakang! Contoh: ${CLEAN_URL}/api"
+            exit 1
+          fi
+          echo "url=$CLEAN_URL" >> "$GITHUB_OUTPUT"
+          echo "API_BASE_URL tervalidasi: $CLEAN_URL"
+
       - name: Generate and configure iOS project (if missing)
         run: |
           if [ ! -d "ios" ]; then
@@ -66,14 +83,20 @@ jobs:
             sed -i '' 's/com\.bmtcindebarokah\.absensiMobile/com.bmtcindebarokah.absensi_mobile/g' ios/Runner.xcodeproj/project.pbxproj
             sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' ios/Runner.xcodeproj/project.pbxproj
 
-            # Update display name & permission wajib (camera, lokasi, remote-notification).
+            # Update display name & permission wajib (camera, mikrofon, lokasi, ATS, remote-notification).
             PLIST="ios/Runner/Info.plist"
             /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Absensi Cinde" "$PLIST" || \
               /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Absensi Cinde" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleName Absensi Cinde" "$PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :CFBundleName string Absensi Cinde" "$PLIST"
             /usr/libexec/PlistBuddy -c "Set :NSCameraUsageDescription Aplikasi membutuhkan akses kamera untuk mengambil foto absensi." "$PLIST" || \
               /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Aplikasi membutuhkan akses kamera untuk mengambil foto absensi." "$PLIST"
+            /usr/libexec/PlistBuddy -c "Set :NSMicrophoneUsageDescription Aplikasi membutuhkan izin mikrofon untuk komponen kamera." "$PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :NSMicrophoneUsageDescription string Aplikasi membutuhkan izin mikrofon untuk komponen kamera." "$PLIST"
             /usr/libexec/PlistBuddy -c "Set :NSLocationWhenInUseUsageDescription Aplikasi membutuhkan akses lokasi untuk memverifikasi area absensi." "$PLIST" || \
               /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string Aplikasi membutuhkan akses lokasi untuk memverifikasi area absensi." "$PLIST"
+            /usr/libexec/PlistBuddy -c "Set :ITSAppUsesNonExemptEncryption false" "$PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :ITSAppUsesNonExemptEncryption bool false" "$PLIST"
             /usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes" "$PLIST" || true
             /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST"
             /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string remote-notification" "$PLIST"
@@ -133,7 +156,7 @@ jobs:
           flutter build ios --release --no-codesign \
             --build-name="${{ inputs.build_name || '1.0.7' }}" \
             --build-number="${{ inputs.build_number || '8' }}" \
-            --dart-define=API_BASE_URL="${{ inputs.api_base_url }}" \
+            --dart-define=API_BASE_URL="${{ steps.api_url.outputs.url }}" \
             ${{ steps.flags.outputs.defines }}
 
       - name: Package unsigned IPA
