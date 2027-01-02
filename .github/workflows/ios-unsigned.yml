@@ -12,6 +12,16 @@ on:
           - karyawan
           - manager
           - both
+      build_name:
+        description: 'Versi aplikasi (CFBundleShortVersionString)'
+        required: false
+        type: string
+        default: '1.0.7'
+      build_number:
+        description: 'Build number (CFBundleVersion)'
+        required: false
+        type: string
+        default: '8'
 
 permissions:
   contents: read
@@ -68,6 +78,35 @@ jobs:
               sed -i '' "s/^# *platform :ios, '[0-9.]*'/platform :ios, '15.0'/" ios/Podfile
               sed -i '' "s/^platform :ios, '[0-9.]*'/platform :ios, '15.0'/" ios/Podfile
             fi
+
+            # Ganti logo Flutter default dengan logo BMT (tanpa alpha channel).
+            if [ -f "assets/images/logo_bmt.png" ]; then
+              ICONSET="ios/Runner/Assets.xcassets/AppIcon.appiconset"
+              TMP_JPG="/tmp/bmt_icon_rgb.jpg"
+              sips -s format jpeg -s formatOptions 100 "assets/images/logo_bmt.png" --out "$TMP_JPG" >/dev/null
+              for SPEC in \
+                "Icon-App-20x20@1x.png:20" \
+                "Icon-App-20x20@2x.png:40" \
+                "Icon-App-20x20@3x.png:60" \
+                "Icon-App-29x29@1x.png:29" \
+                "Icon-App-29x29@2x.png:58" \
+                "Icon-App-29x29@3x.png:87" \
+                "Icon-App-40x40@1x.png:40" \
+                "Icon-App-40x40@2x.png:80" \
+                "Icon-App-40x40@3x.png:120" \
+                "Icon-App-60x60@2x.png:120" \
+                "Icon-App-60x60@3x.png:180" \
+                "Icon-App-76x76@1x.png:76" \
+                "Icon-App-76x76@2x.png:152" \
+                "Icon-App-83.5x83.5@2x.png:167" \
+                "Icon-App-1024x1024@1x.png:1024"
+              do
+                FILE="${SPEC%%:*}"
+                SIZE="${SPEC##*:}"
+                sips -s format png -z "$SIZE" "$SIZE" "$TMP_JPG" --out "$ICONSET/$FILE" >/dev/null
+              done
+              rm -f "$TMP_JPG"
+            fi
           fi
 
       - name: Install dependencies
@@ -84,18 +123,22 @@ jobs:
 
       - name: Build iOS release (no codesign)
         run: |
-          flutter build ios --release --no-codesign ${{ steps.flags.outputs.defines }}
+          flutter build ios --release --no-codesign \
+            --build-name="${{ inputs.build_name || '1.0.7' }}" \
+            --build-number="${{ inputs.build_number || '8' }}" \
+            ${{ steps.flags.outputs.defines }}
 
       - name: Package unsigned IPA
         run: |
+          VER="${{ inputs.build_name || '1.0.7' }}"
           mkdir -p build/ios/ipa/Payload
           cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
           cd build/ios/ipa
-          zip -r "AbsensiCinde-${{ matrix.variant }}-unsigned.ipa" Payload
+          zip -r "AbsensiCinde-${{ matrix.variant }}-v${VER}-unsigned.ipa" Payload
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AbsensiCinde-${{ matrix.variant }}-unsigned-ipa
-          path: build/ios/ipa/AbsensiCinde-${{ matrix.variant }}-unsigned.ipa
+          name: AbsensiCinde-${{ matrix.variant }}-v${{ inputs.build_name || '1.0.7' }}-unsigned-ipa
+          path: build/ios/ipa/AbsensiCinde-${{ matrix.variant }}-v${{ inputs.build_name || '1.0.7' }}-unsigned.ipa
           retention-days: 14
