@@ -22,6 +22,10 @@ on:
         required: false
         type: string
         default: '8'
+      api_base_url:
+        description: 'URL API Laravel (contoh: https://domain-kamu.com/api)'
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -73,6 +77,9 @@ jobs:
             /usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes" "$PLIST" || true
             /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST"
             /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string remote-notification" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity" "$PLIST" || true
+            /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" "$PLIST"
 
             if [ -f "ios/Podfile" ]; then
               sed -i '' "s/^# *platform :ios, '[0-9.]*'/platform :ios, '15.0'/" ios/Podfile
@@ -126,6 +133,7 @@ jobs:
           flutter build ios --release --no-codesign \
             --build-name="${{ inputs.build_name || '1.0.7' }}" \
             --build-number="${{ inputs.build_number || '8' }}" \
+            --dart-define=API_BASE_URL="${{ inputs.api_base_url }}" \
             ${{ steps.flags.outputs.defines }}
 
       - name: Package unsigned IPA
