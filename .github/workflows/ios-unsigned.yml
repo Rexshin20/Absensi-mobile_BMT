@@ -1,0 +1,101 @@
+name: Build iOS Unsigned IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: 'Varian aplikasi yang mau di-build'
+        required: true
+        type: choice
+        default: karyawan
+        options:
+          - karyawan
+          - manager
+          - both
+
+permissions:
+  contents: read
+
+jobs:
+  build-ios-unsigned:
+    name: Build Unsigned IPA (${{ matrix.variant }})
+    runs-on: macos-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ inputs.variant == 'both' && fromJSON('["karyawan","manager"]') || fromJSON(format('["{0}"]', inputs.variant)) }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Check Flutter and Xcode versions
+        run: |
+          flutter --version
+          xcodebuild -version
+
+      - name: Generate and configure iOS project (if missing)
+        run: |
+          if [ ! -d "ios" ]; then
+            echo "Folder ios/ belum ada — generate otomatis..."
+            flutter create --platforms=ios --org com.bmtcindebarokah --project-name absensi_mobile --no-pub .
+
+            # Samakan Bundle ID dengan Android & naikkan deployment target ke iOS 15.0
+            # (dibutuhkan firebase_core 5.x / firebase_messaging 17.x).
+            sed -i '' 's/com\.bmtcindebarokah\.absensiMobile/com.bmtcindebarokah.absensi_mobile/g' ios/Runner.xcodeproj/project.pbxproj
+            sed -i '' 's/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 15.0;/g' ios/Runner.xcodeproj/project.pbxproj
+
+            # Update display name & permission wajib (camera, lokasi, remote-notification).
+            PLIST="ios/Runner/Info.plist"
+            /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Absensi Cinde" "$PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string Absensi Cinde" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Set :NSCameraUsageDescription Aplikasi membutuhkan akses kamera untuk mengambil foto absensi." "$PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :NSCameraUsageDescription string Aplikasi membutuhkan akses kamera untuk mengambil foto absensi." "$PLIST"
+            /usr/libexec/PlistBuddy -c "Set :NSLocationWhenInUseUsageDescription Aplikasi membutuhkan akses lokasi untuk memverifikasi area absensi." "$PLIST" || \
+              /usr/libexec/PlistBuddy -c "Add :NSLocationWhenInUseUsageDescription string Aplikasi membutuhkan akses lokasi untuk memverifikasi area absensi." "$PLIST"
+            /usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes" "$PLIST" || true
+            /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" "$PLIST"
+            /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes:0 string remote-notification" "$PLIST"
+
+            if [ -f "ios/Podfile" ]; then
+              sed -i '' "s/^# *platform :ios, '[0-9.]*'/platform :ios, '15.0'/" ios/Podfile
+              sed -i '' "s/^platform :ios, '[0-9.]*'/platform :ios, '15.0'/" ios/Podfile
+            fi
+          fi
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Configure dart-define flags
+        id: flags
+        run: |
+          if [ "${{ matrix.variant }}" = "karyawan" ]; then
+            echo "defines=--dart-define=FIELD_DUTY=false --dart-define=BACK_CAMERA=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "defines=--dart-define=FIELD_DUTY=true --dart-define=BACK_CAMERA=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build iOS release (no codesign)
+        run: |
+          flutter build ios --release --no-codesign ${{ steps.flags.outputs.defines }}
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ios/ipa/Payload
+          cp -r build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -r "AbsensiCinde-${{ matrix.variant }}-unsigned.ipa" Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AbsensiCinde-${{ matrix.variant }}-unsigned-ipa
+          path: build/ios/ipa/AbsensiCinde-${{ matrix.variant }}-unsigned.ipa
+          retention-days: 14

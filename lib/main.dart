@@ -17,7 +17,13 @@ import 'widgets/app_splash_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp();
+  try {
+    await Firebase.initializeApp();
+  } catch (error, stackTrace) {
+    // Memungkinkan app tetap berjalan saat testing iOS tanpa GoogleService-Info.plist.
+    debugPrint('Failed to initialise Firebase: $error');
+    debugPrintStack(stackTrace: stackTrace);
+  }
   runApp(const AbsensiApp());
 }
 
